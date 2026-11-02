@@ -214,9 +214,12 @@ the "shows 18 remaining regardless of approved leave" bug this pattern exists to
 `019_manager_leave_actions.sql` adds policies letting a Manager `INSERT`/`UPDATE` their
 reportees' `leave_balances` rows (and an Administrator any row) — needed for the "award extra
 leave" feature, which *does* need a real write to succeed (it changes the quota, not a `used_*`
-counter). If you add another feature that needs a manager/admin to write to a table scoped by
-`employee_id`/`user_id`, check whether a similar policy already exists before assuming it does —
-this table alone needed two separate follow-up migrations to get right.
+counter). `020_manager_insert_reportee_leave_requests.sql` does the same for `leave_requests`
+`INSERT` (originally only `auth.uid() = employee_id`), which "Apply Leave" on behalf of a reportee
+needs — 019 missed it, and the symptom was `new row violates row-level security policy for
+table "leave_requests"`. If you add another feature that needs a manager/admin to write to a
+table scoped by `employee_id`/`user_id`, check **every** table the flow touches for an existing
+policy that allows it — this area has needed three follow-up migrations to get right.
 
 If a query hangs or silently returns nothing and you suspect RLS, check the corresponding table
 in the Supabase dashboard's policy editor before adding a new migration — there's a real chance
