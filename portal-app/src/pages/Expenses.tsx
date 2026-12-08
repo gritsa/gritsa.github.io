@@ -48,12 +48,13 @@ interface Expense {
   category: string;
   expense_date: string;
   receipt_url: string | null;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Approved_Settled';
   payslip_month: number | null;
   payslip_year: number | null;
   submitted_at: string;
   reviewed_at: string | null;
   review_comments: string | null;
+  settlement_note: string | null;
 }
 
 const EXPENSE_CATEGORIES = [
@@ -75,10 +76,14 @@ const MONTHS = [
 const getStatusColor = (status: string) => {
   switch (status) {
     case 'Approved': return 'green';
+    case 'Approved_Settled': return 'purple';
     case 'Rejected': return 'red';
     default: return 'yellow';
   }
 };
+
+const getStatusLabel = (status: string) =>
+  status === 'Approved_Settled' ? 'Approved (Settled)' : status;
 
 const Expenses: React.FC = () => {
   const { currentUser, userData } = useAuth();
@@ -330,7 +335,7 @@ const Expenses: React.FC = () => {
                         <Td color="whiteAlpha.900" fontWeight="semibold">{formatCurrency(expense.amount)}</Td>
                         <Td>
                           <Badge colorScheme={getStatusColor(expense.status)}>
-                            {expense.status}
+                            {getStatusLabel(expense.status)}
                           </Badge>
                         </Td>
                         <Td color="whiteAlpha.600" fontSize="xs">
@@ -340,6 +345,11 @@ const Expenses: React.FC = () => {
                         </Td>
                         <Td color="whiteAlpha.600" fontSize="xs" maxW="200px">
                           <Text noOfLines={2}>{expense.review_comments || '—'}</Text>
+                          {expense.status === 'Approved_Settled' && expense.settlement_note && (
+                            <Text noOfLines={2} color="purple.300" mt={1}>
+                              Settled: {expense.settlement_note}
+                            </Text>
+                          )}
                         </Td>
                         <Td>
                           {expense.status === 'Pending' && (

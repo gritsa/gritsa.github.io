@@ -263,8 +263,11 @@ const LeaveManagement: React.FC = () => {
         // Note: We don't update balance here as it's handled in the approval workflow
         // This prevents race conditions and ensures consistency
       } else {
-        // Regular leaves need manager approval
-        if (userData.role === 'Manager') {
+        // Regular leaves need manager approval. Route to the submitter's own approver
+        // (users.manager_id) regardless of role — a Manager's leave goes to whoever they
+        // report into, same as an Employee's. Only fall back to an Administrator when the
+        // submitter has no recorded approver (e.g. the top of the org chart).
+        if (!managerId) {
           const { data: adminsData } = await supabase
             .from('users')
             .select('id')

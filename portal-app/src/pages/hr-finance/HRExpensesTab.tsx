@@ -31,11 +31,12 @@ interface Expense {
   amount: number;
   category: string;
   expense_date: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Approved_Settled';
   payslip_month: number | null;
   payslip_year: number | null;
   submitted_at: string;
   review_comments: string | null;
+  settlement_note: string | null;
 }
 
 const MONTHS = [
@@ -46,10 +47,14 @@ const MONTHS = [
 const getStatusColor = (status: string) => {
   switch (status) {
     case 'Approved': return 'green';
+    case 'Approved_Settled': return 'purple';
     case 'Rejected': return 'red';
     default: return 'yellow';
   }
 };
+
+const getStatusLabel = (status: string) =>
+  status === 'Approved_Settled' ? 'Approved (Settled)' : status;
 
 const HRExpensesTab: React.FC<HRExpensesTabProps> = ({ employeeId }) => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -112,6 +117,10 @@ const HRExpensesTab: React.FC<HRExpensesTabProps> = ({ employeeId }) => {
     .filter((e) => e.status === 'Approved')
     .reduce((sum, e) => sum + e.amount, 0);
 
+  const totalSettled = filtered
+    .filter((e) => e.status === 'Approved_Settled')
+    .reduce((sum, e) => sum + e.amount, 0);
+
   if (loading) {
     return (
       <Card bg="rgba(255, 255, 255, 0.03)">
@@ -140,6 +149,7 @@ const HRExpensesTab: React.FC<HRExpensesTabProps> = ({ employeeId }) => {
                 <option value="">All Statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Approved">Approved</option>
+                <option value="Approved_Settled">Approved (Settled)</option>
                 <option value="Rejected">Rejected</option>
               </Select>
               <MonthYearFilter
@@ -158,6 +168,14 @@ const HRExpensesTab: React.FC<HRExpensesTabProps> = ({ employeeId }) => {
             <Box mb={4} p={3} bg="rgba(72,187,120,0.1)" borderRadius="md" borderLeft="3px solid" borderLeftColor="green.400">
               <Text fontSize="sm" color="green.300">
                 Total approved: <strong>{formatCurrency(totalApproved)}</strong>
+              </Text>
+            </Box>
+          )}
+
+          {filtered.length > 0 && (filterStatus === '' || filterStatus === 'Approved_Settled') && (
+            <Box mb={4} p={3} bg="rgba(128,90,213,0.1)" borderRadius="md" borderLeft="3px solid" borderLeftColor="purple.400">
+              <Text fontSize="sm" color="purple.300">
+                Settled externally: <strong>{formatCurrency(totalSettled)}</strong> — already reimbursed outside payroll, not payable via salary
               </Text>
             </Box>
           )}
@@ -194,7 +212,7 @@ const HRExpensesTab: React.FC<HRExpensesTabProps> = ({ employeeId }) => {
                       <Td color="whiteAlpha.900" fontWeight="semibold">{formatCurrency(expense.amount)}</Td>
                       <Td>
                         <Badge colorScheme={getStatusColor(expense.status)}>
-                          {expense.status}
+                          {getStatusLabel(expense.status)}
                         </Badge>
                       </Td>
                       <Td color="whiteAlpha.600" fontSize="xs">
@@ -204,6 +222,11 @@ const HRExpensesTab: React.FC<HRExpensesTabProps> = ({ employeeId }) => {
                       </Td>
                       <Td color="whiteAlpha.600" fontSize="xs" maxW="160px">
                         <Text noOfLines={2}>{expense.review_comments || '—'}</Text>
+                        {expense.status === 'Approved_Settled' && expense.settlement_note && (
+                          <Text noOfLines={2} color="purple.300" mt={1}>
+                            Settled: {expense.settlement_note}
+                          </Text>
+                        )}
                       </Td>
                     </Tr>
                   ))}

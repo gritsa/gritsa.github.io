@@ -52,6 +52,13 @@ in the frontend. The frontend only decides what to *render*; the database decide
 - **`expenses`** — employee submits (`Pending`) → manager approves/rejects → approved expenses
   get tagged with `payslip_month`/`payslip_year` so HR-Finance can fold them into that month's
   payslip. `receipt_url` points into the `documents` storage bucket.
+  - `status`: `Pending` → `Approved` | `Rejected` | `Approved_Settled` (migration
+    `021_expense_approved_settled.sql`). `Approved_Settled` means the manager approved the
+    expense AND it was already reimbursed outside payroll — it still appears on the salary
+    slip (tagged to the same `payslip_month`/`payslip_year`) but is excluded from the
+    auto-filled expense reimbursement total so HR-Finance does not pay it again via salary.
+  - `settlement_note`: free text, required by the UI when a manager uses "Approve & Settle";
+    records how/where the money was settled (shown to HR-Finance and the employee).
 
 ## Offboarding (`014_employee_offboarding.sql`)
 

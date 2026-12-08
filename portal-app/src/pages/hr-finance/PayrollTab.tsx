@@ -85,6 +85,7 @@ const PayrollTab: React.FC<PayrollTabProps> = ({ employeeId }) => {
     lop_days: 0,
   });
   const [approvedExpenses, setApprovedExpenses] = useState<{ id: string; title: string; amount: number; category: string }[]>([]);
+  const [settledExpenses, setSettledExpenses] = useState<{ id: string; title: string; amount: number; settlement_note: string | null }[]>([]);
 
   useEffect(() => {
     fetchSalaryStructures();
@@ -338,19 +339,36 @@ const PayrollTab: React.FC<PayrollTabProps> = ({ employeeId }) => {
   };
 
   const fetchApprovedExpensesForMonth = async (month: number, year: number) => {
+    type ExpenseRow = {
+      id: string;
+      title: string;
+      amount: number;
+      category: string;
+      status: string;
+      settlement_note: string | null;
+    };
     try {
       // month here is 1-indexed (from payslip), but expenses use 0-indexed payslip_month
       const { data } = await supabase
         .from('expenses')
-        .select('id, title, amount, category')
+        .select('id, title, amount, category, status, settlement_note')
         .eq('employee_id', employeeId)
-        .eq('status', 'Approved')
+        .in('status', ['Approved', 'Approved_Settled'])
         .eq('payslip_month', month - 1)
         .eq('payslip_year', year);
-      setApprovedExpenses(data || []);
-      return (data || []).reduce((sum: number, e: any) => sum + e.amount, 0);
+
+      const all: ExpenseRow[] = data || [];
+      // Only 'Approved' expenses are payable via salary. 'Approved_Settled'
+      // ones were already reimbursed externally — they appear on the payslip
+      // for the record but must NOT be added to the reimbursement total.
+      setApprovedExpenses(all.filter((e) => e.status === 'Approved'));
+      setSettledExpenses(all.filter((e) => e.status === 'Approved_Settled'));
+      return all
+        .filter((e) => e.status === 'Approved')
+        .reduce((sum, e) => sum + e.amount, 0);
     } catch {
       setApprovedExpenses([]);
+      setSettledExpenses([]);
       return 0;
     }
   };
@@ -418,6 +436,7 @@ const PayrollTab: React.FC<PayrollTabProps> = ({ employeeId }) => {
         details: {
           expense_reimbursement: payslipForm.expense_reimbursement,
           expense_items: approvedExpenses,
+          settled_expense_items: settledExpenses,
         },
         status: 'Draft',
       };
@@ -832,6 +851,18 @@ const PayrollTab: React.FC<PayrollTabProps> = ({ employeeId }) => {
                   <Text fontSize="xs" color="whiteAlpha.500" mt={1}>
                     {approvedExpenses.map((e) => `${e.title} (₹${e.amount.toFixed(2)})`).join(' · ')}
                   </Text>
+                )}
+                {settledExpenses.length > 0 && (
+                  <Box mt={2} p={2} bg="rgba(128,90,213,0.1)" borderRadius="md" borderLeft="3px solid" borderLeftColor="purple.400">
+                    <Text fontSize="xs" color="purple.300" fontWeight="medium">
+                      Settled externally — not payable via salary:
+                    </Text>
+                    {settledExpenses.map((e) => (
+                      <Text key={e.id} fontSize="xs" color="purple.200" mt={1}>
+                        {e.title} (₹{e.amount.toFixed(2)}){e.settlement_note ? ` — ${e.settlement_note}` : ''}
+                      </Text>
+                    ))}
+                  </Box>
                 )}
               </FormControl>
 

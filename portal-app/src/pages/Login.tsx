@@ -11,6 +11,7 @@ import {
   Heading,
   Link,
   Image,
+  Flex,
 } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -141,9 +142,22 @@ const Login: React.FC = () => {
         filter="blur(100px)"
       />
 
+      <Flex
+        direction={{ base: 'column', lg: 'row' }}
+        align={{ base: 'center', lg: 'center' }}
+        justify="center"
+        gap={{ base: 10, lg: 16 }}
+        position="relative"
+        zIndex="1"
+        w="full"
+        maxW="1240px"
+        px={{ base: 4, lg: 8 }}
+        py={{ base: 12, lg: 0 }}
+      >
       <Box
         w="440px"
         maxW="90vw"
+        flexShrink={0}
         p={8}
         bg="rgba(255, 255, 255, 0.03)"
         backdropFilter="blur(20px)"
@@ -151,9 +165,6 @@ const Login: React.FC = () => {
         border="1px solid"
         borderColor="rgba(255, 255, 255, 0.1)"
         boxShadow="0 8px 32px 0 rgba(0, 0, 0, 0.37)"
-        position="relative"
-        zIndex="1"
-        mx="auto"
       >
         <VStack spacing={8}>
           <Image src={logo} alt="Gritsa Logo" h="85px" />
@@ -234,6 +245,54 @@ const Login: React.FC = () => {
           </Text>
         </VStack>
       </Box>
+
+        {/* Demo video panel */}
+        <Box
+          w={{ base: 'full', lg: '620px' }}
+          maxW="90vw"
+          bg="rgba(255, 255, 255, 0.03)"
+          backdropFilter="blur(20px)"
+          borderRadius="2xl"
+          border="1px solid"
+          borderColor="rgba(255, 255, 255, 0.1)"
+          boxShadow="0 8px 32px 0 rgba(0, 0, 0, 0.37)"
+          p={{ base: 5, md: 7 }}
+        >
+          <VStack spacing={4} align="stretch">
+            <VStack spacing={1} align="flex-start">
+              <Heading size="md" color="white" fontWeight="700">
+                See Gritsa in action
+              </Heading>
+              <Text color="whiteAlpha.700" fontSize="sm">
+                A 55-second tour of the portal — dashboard, timesheets, leave and approvals.
+              </Text>
+            </VStack>
+            <Box
+              borderRadius="xl"
+              overflow="hidden"
+              border="1px solid"
+              borderColor="rgba(255, 255, 255, 0.1)"
+              boxShadow="0 4px 24px 0 rgba(0, 0, 0, 0.4)"
+            >
+              <video
+                controls
+                preload="metadata"
+                playsInline
+                poster="/demo/gritsa-demo-poster.jpg"
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  aspectRatio: '16 / 9',
+                  backgroundColor: '#000',
+                }}
+              >
+                <source src="/demo/gritsa-demo.mp4" type="video/mp4" />
+                Your browser does not support the video tag.
+              </video>
+            </Box>
+          </VStack>
+        </Box>
+      </Flex>
     </Box>
   );
 };

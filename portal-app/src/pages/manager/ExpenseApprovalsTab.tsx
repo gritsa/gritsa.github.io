@@ -41,9 +41,10 @@ interface Expense {
   category: string;
   expense_date: string;
   receipt_url: string | null;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Approved_Settled';
   submitted_at: string;
   review_comments: string | null;
+  settlement_note: string | null;
 }
 
 interface ExpenseApprovalsTabProps {
@@ -54,10 +55,14 @@ interface ExpenseApprovalsTabProps {
 const getStatusColor = (status: string) => {
   switch (status) {
     case 'Approved': return 'green';
+    case 'Approved_Settled': return 'purple';
     case 'Rejected': return 'red';
     default: return 'yellow';
   }
 };
+
+const getStatusLabel = (status: string) =>
+  status === 'Approved_Settled' ? 'Approved (Settled)' : status;
 
 const ExpenseApprovalsTab: React.FC<ExpenseApprovalsTabProps> = ({ reporteeIds, reportees }) => {
   const { currentUser } = useAuth();
@@ -65,11 +70,14 @@ const ExpenseApprovalsTab: React.FC<ExpenseApprovalsTabProps> = ({ reporteeIds, 
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Expense | null>(null);
   const [comments, setComments] = useState('');
+  const [settlementNote, setSettlementNote] = useState('');
+  const [settleError, setSettleError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [filterStatus, setFilterStatus] = useState('Pending');
   const [filterMonth, setFilterMonth] = useState<number | ''>('');
   const [filterYear, setFilterYear] = useState<number | ''>('');
   const { isOpen, onOpen, onClose } = useDisclosure();
+  const { isOpen: isSettleOpen, onOpen: onSettleOpen, onClose: onSettleClose } = useDisclosure();
   const toast = useToast();
 
   useEffect(() => {
@@ -111,22 +119,43 @@ const ExpenseApprovalsTab: React.FC<ExpenseApprovalsTabProps> = ({ reporteeIds, 
   const openReview = (expense: Expense) => {
     setSelected(expense);
     setComments('');
+    setSettlementNote('');
+    setSettleError('');
     onOpen();
   };
 
-  const handleDecision = async (approve: boolean) => {
+  const openSettleModal = () => {
+    setSettlementNote('');
+    setSettleError('');
+    onSettleOpen();
+  };
+
+  const handleSettleSubmit = async () => {
+    if (!settlementNote.trim()) {
+      setSettleError('A settlement note is required — explain how/where this expense was settled.');
+      return;
+    }
+    await handleDecision('approve_settled');
+    onSettleClose();
+  };
+
+  const handleDecision = async (decision: 'approve' | 'reject' | 'approve_settled') => {
     if (!selected || !currentUser) return;
     setSubmitting(true);
     try {
+      const isSettled = decision === 'approve_settled';
       const updateData: any = {
-        status: approve ? 'Approved' : 'Rejected',
+        status: decision === 'reject' ? 'Rejected' : isSettled ? 'Approved_Settled' : 'Approved',
         reviewed_by: currentUser.id,
         reviewed_at: new Date().toISOString(),
         review_comments: comments || null,
+        settlement_note: isSettled ? settlementNote : null,
       };
 
-      if (approve) {
-        // Assign the payslip to the current month when approving
+      if (decision !== 'reject') {
+        // Assign the payslip to the current month when approving. Settled
+        // expenses keep the tag so they still appear on that payslip — just
+        // marked as not payable via salary.
         const expenseDate = new Date(selected.expense_date);
         updateData.payslip_month = expenseDate.getMonth();
         updateData.payslip_year = expenseDate.getFullYear();
@@ -140,7 +169,7 @@ const ExpenseApprovalsTab: React.FC<ExpenseApprovalsTabProps> = ({ reporteeIds, 
       if (error) throw error;
 
       toast({
-        title: approve ? 'Expense approved' : 'Expense rejected',
+        title: decision === 'reject' ? 'Expense rejected' : isSettled ? 'Expense approved and marked settled' : 'Expense approved',
         status: 'success',
         duration: 3000,
       });
@@ -158,9 +187,9 @@ const ExpenseApprovalsTab: React.FC<ExpenseApprovalsTabProps> = ({ reporteeIds, 
             data: {
               title: selected.title,
               amount: selected.amount,
-              status: approve ? 'Approved' : 'Rejected',
+              status: decision === 'reject' ? 'Rejected' : isSettled ? 'Approved (Settled)' : 'Approved',
               review_comments: comments || '',
-              ...(approve && updateData.payslip_month != null
+              ...(decision !== 'reject' && updateData.payslip_month != null
                 ? { payslip_month: months[updateData.payslip_month as number], payslip_year: updateData.payslip_year as number }
                 : {}),
             },
@@ -239,6 +268,7 @@ const ExpenseApprovalsTab: React.FC<ExpenseApprovalsTabProps> = ({ reporteeIds, 
             <option value="">All</option>
             <option value="Pending">Pending</option>
             <option value="Approved">Approved</option>
+            <option value="Approved_Settled">Approved (Settled)</option>
             <option value="Rejected">Rejected</option>
           </Select>
         </HStack>
@@ -270,7 +300,7 @@ const ExpenseApprovalsTab: React.FC<ExpenseApprovalsTabProps> = ({ reporteeIds, 
                   <Td fontWeight="semibold">{formatCurrency(expense.amount)}</Td>
                   <Td>
                     <Badge colorScheme={getStatusColor(expense.status)}>
-                      {expense.status}
+                      {getStatusLabel(expense.status)}
                     </Badge>
                   </Td>
                   <Td>
@@ -338,11 +368,64 @@ const ExpenseApprovalsTab: React.FC<ExpenseApprovalsTabProps> = ({ reporteeIds, 
             )}
           </ModalBody>
           <ModalFooter>
-            <Button colorScheme="red" mr={3} onClick={() => handleDecision(false)} isLoading={submitting}>
+            <Button colorScheme="red" mr={3} onClick={() => handleDecision('reject')} isLoading={submitting}>
               Reject
             </Button>
-            <Button colorScheme="green" onClick={() => handleDecision(true)} isLoading={submitting}>
+            <Button colorScheme="green" onClick={() => handleDecision('approve')} isLoading={submitting}>
               Approve
+            </Button>
+            <Button colorScheme="purple" ml={3} onClick={openSettleModal} isLoading={submitting}>
+              Approve & Settle
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      {/* Approve & Settle Modal — requires a settlement note */}
+      <Modal isOpen={isSettleOpen} onClose={onSettleClose}>
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>Approve & Settle Externally</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            {selected && (
+              <VStack spacing={4} align="stretch">
+                <Box>
+                  <Text fontSize="xs" color="gray.500">Expense</Text>
+                  <Text fontWeight="medium">
+                    {selected.title} — {formatCurrency(selected.amount)}
+                  </Text>
+                </Box>
+                <Text fontSize="sm" color="gray.400">
+                  The expense will be approved and marked as already settled outside payroll.
+                  It will still appear on the salary slip, but HR-Finance will
+                  <Text as="span" fontWeight="bold" color="purple.300"> not pay this amount as part of the salary</Text>.
+                </Text>
+                <FormControl isRequired isInvalid={!!settleError}>
+                  <FormLabel fontSize="sm">Settlement note (required)</FormLabel>
+                  <Textarea
+                    value={settlementNote}
+                    onChange={(e) => {
+                      setSettlementNote(e.target.value);
+                      if (settleError) setSettleError('');
+                    }}
+                    placeholder="How/where was this settled? e.g. 'Reimbursed via bank transfer on 12 Mar' or 'Paid on corporate card'"
+                    rows={4}
+                    resize="none"
+                  />
+                  {settleError && (
+                    <Text fontSize="xs" color="red.400" mt={1}>{settleError}</Text>
+                  )}
+                </FormControl>
+              </VStack>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="ghost" mr={3} onClick={onSettleClose} color="gray.400">
+              Cancel
+            </Button>
+            <Button colorScheme="purple" onClick={handleSettleSubmit} isLoading={submitting}>
+              Approve & Settle
             </Button>
           </ModalFooter>
         </ModalContent>
