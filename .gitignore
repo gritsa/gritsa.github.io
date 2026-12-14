@@ -9,6 +9,10 @@
 # Logs
 *.log
 
+# Demo video (Remotion) — generated output and dependencies
+demo-video/node_modules/
+demo-video/out/
+
 # Local agent entrypoint — loads the tracked AGENTS.md
 CLAUDE.md
 
